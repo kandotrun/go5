@@ -7,10 +7,13 @@ export default function Csv() {
     const [colWidths, setColWidths] = useState<number[]>([]);
 
     const calculateWidths = (data: string[][]) => {
-        const widths = data[0]?.map((_, i) =>
-            Math.max(...data.map(row => (row[i]?.length || 0) * 10), 20)
-        );
-        setColWidths(widths || []);
+        const widths: number[] = [];
+        for (const row of data) {
+            row.forEach((cell, i) => {
+                widths[i] = Math.max(widths[i] ?? 20, cell.length * 10);
+            });
+        }
+        setColWidths(widths);
     };
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -27,22 +30,24 @@ export default function Csv() {
 
     const handleCellChange = (rowIndex: number, cellIndex: number, e: React.ChangeEvent<HTMLInputElement>) => {
         const newData = [...data];
+        newData[rowIndex] = [...data[rowIndex]];
         newData[rowIndex][cellIndex] = e.target.value;
         setData(newData);
         calculateWidths(newData);
     };
 
     const handleKeyDown = (rowIndex: number, cellIndex: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-        const maxRow = data.length - 1;
-        const maxCell = data[0]?.length - 1;
-        if (e.key === 'ArrowRight' && cellIndex < maxCell) {
-            document.getElementById(`${rowIndex}-${cellIndex + 1}`)?.focus();
-        } else if (e.key === 'ArrowLeft' && cellIndex > 0) {
-            document.getElementById(`${rowIndex}-${cellIndex - 1}`)?.focus();
-        } else if (e.key === 'ArrowDown' && rowIndex < maxRow) {
-            document.getElementById(`${rowIndex + 1}-${cellIndex}`)?.focus();
-        } else if (e.key === 'ArrowUp' && rowIndex > 0) {
-            document.getElementById(`${rowIndex - 1}-${cellIndex}`)?.focus();
+        const delta = {ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0]};
+        if (!Object.prototype.hasOwnProperty.call(delta, e.key)) return;
+        const [dy, dx] = delta[e.key as keyof typeof delta];
+        const row = rowIndex + dy;
+        if (!data[row]) return;
+        // Short rows have no placeholder cells. Stay on the last available column.
+        const col = dy ? Math.min(cellIndex, data[row].length - 1) : cellIndex + dx;
+        const target = document.getElementById(`${row}-${col}`);
+        if (target) {
+            e.preventDefault();
+            target.focus();
         }
     };
 
@@ -68,6 +73,7 @@ export default function Csv() {
                                 <td key={cellIndex} className="border-t border-gray-200 text-gray-600">
                                     <input
                                         id={`${rowIndex}-${cellIndex}`}
+                                        aria-label={`Row ${rowIndex + 1}, column ${cellIndex + 1}`}
                                         value={cell}
                                         onChange={(e) => handleCellChange(rowIndex, cellIndex, e)}
                                         onKeyDown={(e) => handleKeyDown(rowIndex, cellIndex, e)}
