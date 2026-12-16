@@ -56,13 +56,19 @@ export default function Csv() {
     return (
         <div className="container p-2">
             {!data.length ? (
-                <div className="flex justify-center items-center h-screen">
+                <div lang="en" className="flex flex-col justify-center items-center min-h-screen gap-2">
+                    <label htmlFor="csv-file" className="font-semibold">Open a UTF-8 CSV file</label>
                     <input
+                        id="csv-file"
+                        aria-describedby="csv-help"
                         type="file"
                         accept=".csv"
                         onChange={handleFileChange}
-                        className="p-2 mb-4 shadow cursor-pointer"
+                        className="max-w-full p-2 shadow cursor-pointer"
                     />
+                    <p id="csv-help" className="text-center text-sm text-gray-600">
+                        Edits stay in this tab. Reloading discards edits.
+                    </p>
                 </div>
             ) : (
                 <table className="min-w-full bg-white border border-gray-200">
