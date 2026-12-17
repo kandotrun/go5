@@ -1,31 +1,42 @@
 'use client'
-import React, {useState} from 'react';
+import React, {useRef, useState} from 'react';
 import Papa from 'papaparse';
+import {calculateColumnWidths, nextCellPosition} from './grid.mjs';
 
 export default function Csv() {
     const [data, setData] = useState<string[][]>([]);
     const [colWidths, setColWidths] = useState<number[]>([]);
-
-    const calculateWidths = (data: string[][]) => {
-        const widths: number[] = [];
-        for (const row of data) {
-            row.forEach((cell, i) => {
-                widths[i] = Math.max(widths[i] ?? 20, cell.length * 10);
-            });
-        }
-        setColWidths(widths);
-    };
+    const [errorMessage, setErrorMessage] = useState<string>('');
+    const parseRequestId = useRef(0);
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files ? e.target.files[0] : undefined;
-        if (file) {
-            Papa.parse<string[]>(file, {
-                complete: (result) => {
-                    setData(result.data);
-                    calculateWidths(result.data);
-                },
-            });
-        }
+        const input = e.target;
+        const file = input.files ? input.files[0] : undefined;
+        if (!file) return;
+        const requestId = ++parseRequestId.current;
+        setErrorMessage('');
+        Papa.parse<string[]>(file, {
+            complete: (result) => {
+                if (requestId !== parseRequestId.current) return;
+                input.value = '';
+                const hasCells = result.data.some((row) => Array.isArray(row) && row.length > 0);
+                if (!hasCells) {
+                    setData([]);
+                    setColWidths([]);
+                    setErrorMessage('The selected CSV file is empty. Choose a non-empty UTF-8 CSV file.');
+                    return;
+                }
+                setData(result.data);
+                setColWidths(calculateColumnWidths(result.data));
+            },
+            error: () => {
+                if (requestId !== parseRequestId.current) return;
+                input.value = '';
+                setData([]);
+                setColWidths([]);
+                setErrorMessage('Could not read that CSV file. Choose a valid UTF-8 CSV file.');
+            },
+        });
     };
 
     const handleCellChange = (rowIndex: number, cellIndex: number, e: React.ChangeEvent<HTMLInputElement>) => {
@@ -33,20 +44,15 @@ export default function Csv() {
         newData[rowIndex] = [...data[rowIndex]];
         newData[rowIndex][cellIndex] = e.target.value;
         setData(newData);
-        calculateWidths(newData);
+        setColWidths(calculateColumnWidths(newData));
     };
 
     const handleKeyDown = (rowIndex: number, cellIndex: number, e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
         if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
-        const delta = {ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0]};
-        if (!Object.prototype.hasOwnProperty.call(delta, e.key)) return;
-        const [dy, dx] = delta[e.key as keyof typeof delta];
-        const row = rowIndex + dy;
-        if (!data[row]) return;
-        // Short rows have no placeholder cells. Stay on the last available column.
-        const col = dy ? Math.min(cellIndex, data[row].length - 1) : cellIndex + dx;
-        const target = document.getElementById(`${row}-${col}`);
+        const next = nextCellPosition(data, rowIndex, cellIndex, e.key);
+        if (!next) return;
+        const target = document.getElementById(`${next.row}-${next.col}`);
         if (target) {
             e.preventDefault();
             target.focus();
@@ -69,6 +75,11 @@ export default function Csv() {
                     <p id="csv-help" className="text-center text-sm text-gray-600">
                         Edits stay in this tab. Reloading discards edits.
                     </p>
+                    {errorMessage ? (
+                        <p role="alert" className="text-center text-sm text-red-700">
+                            {errorMessage}
+                        </p>
+                    ) : null}
                 </div>
             ) : (
                 <table className="min-w-full bg-white border border-gray-200">
