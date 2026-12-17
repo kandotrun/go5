@@ -1,5 +1,5 @@
 'use client'
-import React, {useState} from 'react';
+import React, {useRef, useState} from 'react';
 import Papa from 'papaparse';
 import {calculateColumnWidths, nextCellPosition} from './grid.mjs';
 
@@ -7,14 +7,17 @@ export default function Csv() {
     const [data, setData] = useState<string[][]>([]);
     const [colWidths, setColWidths] = useState<number[]>([]);
     const [errorMessage, setErrorMessage] = useState<string>('');
+    const parseRequestId = useRef(0);
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const input = e.target;
         const file = input.files ? input.files[0] : undefined;
         if (!file) return;
+        const requestId = ++parseRequestId.current;
         setErrorMessage('');
         Papa.parse<string[]>(file, {
             complete: (result) => {
+                if (requestId !== parseRequestId.current) return;
                 input.value = '';
                 const hasCells = result.data.some((row) => Array.isArray(row) && row.length > 0);
                 if (!hasCells) {
@@ -27,6 +30,7 @@ export default function Csv() {
                 setColWidths(calculateColumnWidths(result.data));
             },
             error: () => {
+                if (requestId !== parseRequestId.current) return;
                 input.value = '';
                 setData([]);
                 setColWidths([]);
