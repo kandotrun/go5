@@ -1,7 +1,7 @@
 'use client'
 import React, {useRef, useState} from 'react';
 import Papa from 'papaparse';
-import {calculateColumnWidths, nextCellPosition} from './grid.mjs';
+import {calculateColumnWidths, nextCellPosition, shouldNavigate} from './grid.mjs';
 
 export default function Csv() {
     const [data, setData] = useState<string[][]>([]);
@@ -50,6 +50,8 @@ export default function Csv() {
     const handleKeyDown = (rowIndex: number, cellIndex: number, e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
         if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+        const {selectionStart, selectionEnd, value} = e.currentTarget;
+        if (!shouldNavigate(e.key, selectionStart, selectionEnd, value.length)) return;
         const next = nextCellPosition(data, rowIndex, cellIndex, e.key);
         if (!next) return;
         const target = document.getElementById(`${next.row}-${next.col}`);
