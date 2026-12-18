@@ -48,3 +48,16 @@ export function nextCellPosition(rows, rowIndex, cellIndex, key) {
     if (col < 0 || col >= currentRow.length) return null;
     return { row: rowIndex, col };
 }
+
+/**
+ * Leave horizontal arrows to the input until its caret reaches the edge.
+ * @param {string} key
+ * @param {number | null} start
+ * @param {number | null} end
+ * @param {number} length
+ */
+export function shouldNavigate(key, start, end, length) {
+    if (key === 'ArrowLeft') return start === 0 && end === 0;
+    if (key === 'ArrowRight') return start === length && end === length;
+    return true;
+}

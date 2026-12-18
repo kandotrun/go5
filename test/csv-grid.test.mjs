@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { calculateColumnWidths, nextCellPosition } from '../src/app/csv/grid.mjs';
+import { calculateColumnWidths, nextCellPosition, shouldNavigate } from '../src/app/csv/grid.mjs';
 
 test('calculateColumnWidths handles ragged rows and minimum cell width', () => {
     assert.deepEqual(calculateColumnWidths([['a', 'hello'], ['123456', '', 'x']]), [60, 50, 20]);
@@ -28,4 +28,14 @@ test('nextCellPosition stays within row bounds horizontally and ignores other ke
     assert.deepEqual(nextCellPosition(rows, 0, 1, 'ArrowLeft'), { row: 0, col: 0 });
     assert.equal(nextCellPosition(rows, 0, 0, 'ArrowLeft'), null);
     assert.equal(nextCellPosition(rows, 0, 0, 'Enter'), null);
+});
+
+test('horizontal arrows edit text before leaving a cell', () => {
+    assert.equal(shouldNavigate('ArrowRight', 1, 1, 3), false);
+    assert.equal(shouldNavigate('ArrowLeft', 1, 1, 3), false);
+    assert.equal(shouldNavigate('ArrowLeft', 0, 3, 3), false);
+    assert.equal(shouldNavigate('ArrowRight', 0, 3, 3), false);
+    assert.equal(shouldNavigate('ArrowLeft', 0, 0, 3), true);
+    assert.equal(shouldNavigate('ArrowRight', 3, 3, 3), true);
+    assert.equal(shouldNavigate('ArrowDown', 1, 1, 3), true);
 });
