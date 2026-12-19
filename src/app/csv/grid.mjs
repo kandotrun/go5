@@ -7,7 +7,7 @@ export function calculateColumnWidths(rows) {
     const widths = [];
     for (const row of rows) {
         row.forEach((cell, i) => {
-            widths[i] = Math.max(widths[i] ?? 20, cell.length * 10);
+            widths[i] = Math.max(widths[i] ?? 20, Math.min(480, cell.length * 10));
         });
     }
     return widths;

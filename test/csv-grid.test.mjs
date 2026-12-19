@@ -39,3 +39,8 @@ test('horizontal arrows edit text before leaving a cell', () => {
     assert.equal(shouldNavigate('ArrowRight', 3, 3, 3), true);
     assert.equal(shouldNavigate('ArrowDown', 1, 1, 3), true);
 });
+
+test('long CSV fields remain editable without pushing the next column off screen', () => {
+    assert.deepEqual(calculateColumnWidths([['x'.repeat(10000), 'abc']]), [480, 30]);
+    assert.deepEqual(calculateColumnWidths([['x'.repeat(47)]]), [470]);
+});
