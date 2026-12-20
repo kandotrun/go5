@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import ts from 'typescript';
 import { calculateColumnWidths, nextCellPosition, shouldNavigate } from '../src/app/csv/grid.mjs';
 
 test('calculateColumnWidths handles ragged rows and minimum cell width', () => {
@@ -43,4 +48,23 @@ test('horizontal arrows edit text before leaving a cell', () => {
 test('long CSV fields remain editable without pushing the next column off screen', () => {
     assert.deepEqual(calculateColumnWidths([['x'.repeat(10000), 'abc']]), [480, 30]);
     assert.deepEqual(calculateColumnWidths([['x'.repeat(47)]]), [470]);
+});
+
+test('nested CSV layout renders children without duplicate html or body tags', () => {
+    const layoutPath = new URL('../src/app/csv/layout.tsx', import.meta.url);
+    const source = readFileSync(layoutPath, 'utf8');
+    const { outputText } = ts.transpileModule(source, {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+    });
+    const req = createRequire(import.meta.url);
+    const mod = { exports: {} };
+    const load = new Function('require', 'module', 'exports', outputText);
+    load((id) => (id.endsWith('.css') ? {} : req(id)), mod, mod.exports);
+
+    assert.equal(mod.exports.metadata.title, 'CSV Viewer | 🧪Go5 Lab.');
+    const markup = renderToStaticMarkup(
+        React.createElement(mod.exports.default, null, React.createElement('div', { id: 'probe' }, 'ok')),
+    );
+    assert.equal(markup, '<div id="probe">ok</div>');
+    assert.doesNotMatch(markup, /<(?:html|body)\b/i);
 });
