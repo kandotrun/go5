@@ -70,8 +70,9 @@ test('nested CSV layout renders children without duplicate html or body tags', (
     assert.doesNotMatch(markup, /<(?:html|body)\b/i);
 });
 
-test('prepareCsvRows strips trailing EOF empty row while preserving ragged and middle blank rows', () => {
-    const withTrailingNewline = prepareCsvRows(Papa.parse('item,quantity\nTea,2,"green, loose leaf"\nCoffee\n'));
+test('prepareCsvRows strips trailing EOF empty row while preserving ragged, middle blank, and quoted empty rows', () => {
+    const raggedCsv = 'item,quantity\nTea,2,"green, loose leaf"\nCoffee\n';
+    const withTrailingNewline = prepareCsvRows(Papa.parse(raggedCsv), { rawText: raggedCsv });
     assert.deepEqual(withTrailingNewline, {
         ok: true,
         rows: [
@@ -81,21 +82,45 @@ test('prepareCsvRows strips trailing EOF empty row while preserving ragged and m
         ],
     });
 
-    const singleColumn = prepareCsvRows(Papa.parse('alpha\n\nbeta\n'));
+    const singleColumnCsv = 'alpha\n\nbeta\n';
+    const singleColumn = prepareCsvRows(Papa.parse(singleColumnCsv), { rawText: singleColumnCsv });
     assert.deepEqual(singleColumn, {
         ok: true,
         rows: [['alpha'], [''], ['beta']],
     });
+
+    const quotedEmptyNoEof = 'alpha\n""';
+    const quotedEmptyWithEof = 'alpha\n""\n';
+    assert.deepEqual(prepareCsvRows(Papa.parse(quotedEmptyNoEof), { rawText: quotedEmptyNoEof }), {
+        ok: true,
+        rows: [['alpha'], ['']],
+    });
+    assert.deepEqual(prepareCsvRows(Papa.parse(quotedEmptyWithEof), { rawText: quotedEmptyWithEof }), {
+        ok: true,
+        rows: [['alpha'], ['']],
+    });
+
+    const singleQuotedEmpty = '""';
+    const singleQuotedEmptyEof = '""\n';
+    assert.deepEqual(prepareCsvRows(Papa.parse(singleQuotedEmpty), { rawText: singleQuotedEmpty }), {
+        ok: true,
+        rows: [['']],
+    });
+    assert.deepEqual(prepareCsvRows(Papa.parse(singleQuotedEmptyEof), { rawText: singleQuotedEmptyEof }), {
+        ok: true,
+        rows: [['']],
+    });
 });
 
 test('prepareCsvRows rejects empty, newline-only, and malformed quoted CSV files', () => {
-    for (const content of ['', '\n\n', '\r\n\r\n']) {
-        const res = prepareCsvRows(Papa.parse(content));
+    for (const content of ['', '\uFEFF', '\n\n', '\r\n\r\n']) {
+        const res = prepareCsvRows(Papa.parse(content), { rawText: content });
         assert.equal(res.ok, false, JSON.stringify(content));
         assert.match(res.error, /empty/i);
     }
 
-    const badQuotes = prepareCsvRows(Papa.parse('a,b\n"unclosed,value'));
+    const badQuotesCsv = 'a,b\n"unclosed,value';
+    const badQuotes = prepareCsvRows(Papa.parse(badQuotesCsv), { rawText: badQuotesCsv });
     assert.equal(badQuotes.ok, false);
     assert.match(badQuotes.error, /malformed quotes on row 2/i);
 });

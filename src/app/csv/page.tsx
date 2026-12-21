@@ -15,11 +15,12 @@ export default function Csv() {
         if (!file) return;
         const requestId = ++parseRequestId.current;
         setErrorMessage('');
-        Papa.parse<string[]>(file, {
-            complete: (result) => {
+        file.text().then(
+            (rawText) => {
                 if (requestId !== parseRequestId.current) return;
                 input.value = '';
-                const prepared = prepareCsvRows(result);
+                const result = Papa.parse<string[]>(rawText);
+                const prepared = prepareCsvRows(result, { rawText });
                 if (!prepared.ok) {
                     setData([]);
                     setColWidths([]);
@@ -29,14 +30,14 @@ export default function Csv() {
                 setData(prepared.rows);
                 setColWidths(calculateColumnWidths(prepared.rows));
             },
-            error: () => {
+            () => {
                 if (requestId !== parseRequestId.current) return;
                 input.value = '';
                 setData([]);
                 setColWidths([]);
                 setErrorMessage('Could not read that CSV file. Choose a valid UTF-8 CSV file.');
             },
-        });
+        );
     };
 
     const handleCellChange = (rowIndex: number, cellIndex: number, e: React.ChangeEvent<HTMLInputElement>) => {
