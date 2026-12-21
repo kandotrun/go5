@@ -66,7 +66,7 @@ export function shouldNavigate(key, start, end, length) {
  * Validate a PapaParse result, drop a single trailing blank row created by a
  * terminal record separator, and reject malformed quotes or empty-only files.
  *
- * @param {{ data?: unknown, errors?: Array<{ type?: string, code?: string, row?: number, message?: string }> }} result
+ * @param {{ data?: unknown, errors?: Array<{ type?: string, code?: string, row?: number, message?: string }>, meta?: { linebreak?: string } }} result
  * @param {{ endsWithNewline?: boolean, rawText?: string }} [options]
  * @returns {{ ok: true, rows: string[][] } | { ok: false, error: string }}
  */
@@ -98,7 +98,13 @@ export function prepareCsvRows(result, options = {}) {
     const rows = rawRows.slice();
     if (endsWithNewline && rows.length > 1) {
         const last = rows[rows.length - 1];
-        if (last.length === 1 && last[0] === '') {
+        const isTrailingCrLfArtifact =
+            rawText !== undefined &&
+            rawText.endsWith('\r\n') &&
+            result?.meta?.linebreak === '\r' &&
+            last.length === 1 &&
+            last[0] === '\n';
+        if ((last.length === 1 && last[0] === '') || isTrailingCrLfArtifact) {
             rows.pop();
         }
     }

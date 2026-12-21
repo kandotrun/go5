@@ -110,6 +110,22 @@ test('prepareCsvRows strips trailing EOF empty row while preserving ragged, midd
         ok: true,
         rows: [['']],
     });
+
+    const mixedCrLf = 'a\rb\r\n';
+    assert.deepEqual(prepareCsvRows(Papa.parse(mixedCrLf), { rawText: mixedCrLf }), {
+        ok: true,
+        rows: [['a'], ['b']],
+    });
+    const quotedLfAfterCr = 'a\r"\n"';
+    const quotedLfAfterCrWithEof = 'a\r"\n"\r\n';
+    assert.deepEqual(prepareCsvRows(Papa.parse(quotedLfAfterCr), { rawText: quotedLfAfterCr }), {
+        ok: true,
+        rows: [['a'], ['\n']],
+    });
+    assert.deepEqual(prepareCsvRows(Papa.parse(quotedLfAfterCrWithEof), { rawText: quotedLfAfterCrWithEof }), {
+        ok: true,
+        rows: [['a'], ['\n']],
+    });
 });
 
 test('prepareCsvRows rejects empty, newline-only, and malformed quoted CSV files', () => {
