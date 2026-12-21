@@ -61,3 +61,46 @@ export function shouldNavigate(key, start, end, length) {
     if (key === 'ArrowRight') return start === length && end === length;
     return true;
 }
+
+/**
+ * Validate a PapaParse result, drop a single trailing blank row created by a
+ * standard EOF newline, and reject malformed quotes or empty-only files.
+ *
+ * @param {{ data?: unknown, errors?: Array<{ type?: string, code?: string, row?: number, message?: string }> }} result
+ * @returns {{ ok: true, rows: string[][] } | { ok: false, error: string }}
+ */
+export function prepareCsvRows(result) {
+    const errors = Array.isArray(result?.errors) ? result.errors : [];
+    const quoteError = errors.find((entry) => entry && entry.type === 'Quotes');
+    if (quoteError) {
+        const line = typeof quoteError.row === 'number' ? ` on row ${quoteError.row + 1}` : '';
+        return {
+            ok: false,
+            error: `Could not parse that CSV file: malformed quotes${line}. Fix unmatched quotes and try again.`,
+        };
+    }
+
+    const rawRows = Array.isArray(result?.data)
+        ? result.data
+              .filter((row) => Array.isArray(row))
+              .map((row) => row.map((cell) => (cell == null ? '' : String(cell))))
+        : [];
+
+    const rows = rawRows.slice();
+    if (rows.length > 1) {
+        const last = rows[rows.length - 1];
+        if (last.length === 1 && last[0] === '') {
+            rows.pop();
+        }
+    }
+
+    const hasCells = rows.some((row) => row.length > 1 || (row.length === 1 && row[0] !== ''));
+    if (!hasCells) {
+        return {
+            ok: false,
+            error: 'The selected CSV file is empty. Choose a non-empty UTF-8 CSV file.',
+        };
+    }
+
+    return { ok: true, rows };
+}

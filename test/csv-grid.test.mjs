@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import Papa from 'papaparse';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
-import { calculateColumnWidths, nextCellPosition, shouldNavigate } from '../src/app/csv/grid.mjs';
+import { calculateColumnWidths, nextCellPosition, prepareCsvRows, shouldNavigate } from '../src/app/csv/grid.mjs';
 
 test('calculateColumnWidths handles ragged rows and minimum cell width', () => {
     assert.deepEqual(calculateColumnWidths([['a', 'hello'], ['123456', '', 'x']]), [60, 50, 20]);
@@ -67,4 +68,34 @@ test('nested CSV layout renders children without duplicate html or body tags', (
     );
     assert.equal(markup, '<div id="probe">ok</div>');
     assert.doesNotMatch(markup, /<(?:html|body)\b/i);
+});
+
+test('prepareCsvRows strips trailing EOF empty row while preserving ragged and middle blank rows', () => {
+    const withTrailingNewline = prepareCsvRows(Papa.parse('item,quantity\nTea,2,"green, loose leaf"\nCoffee\n'));
+    assert.deepEqual(withTrailingNewline, {
+        ok: true,
+        rows: [
+            ['item', 'quantity'],
+            ['Tea', '2', 'green, loose leaf'],
+            ['Coffee'],
+        ],
+    });
+
+    const singleColumn = prepareCsvRows(Papa.parse('alpha\n\nbeta\n'));
+    assert.deepEqual(singleColumn, {
+        ok: true,
+        rows: [['alpha'], [''], ['beta']],
+    });
+});
+
+test('prepareCsvRows rejects empty, newline-only, and malformed quoted CSV files', () => {
+    for (const content of ['', '\n\n', '\r\n\r\n']) {
+        const res = prepareCsvRows(Papa.parse(content));
+        assert.equal(res.ok, false, JSON.stringify(content));
+        assert.match(res.error, /empty/i);
+    }
+
+    const badQuotes = prepareCsvRows(Papa.parse('a,b\n"unclosed,value'));
+    assert.equal(badQuotes.ok, false);
+    assert.match(badQuotes.error, /malformed quotes on row 2/i);
 });

@@ -1,7 +1,7 @@
 'use client'
 import React, {useRef, useState} from 'react';
 import Papa from 'papaparse';
-import {calculateColumnWidths, nextCellPosition, shouldNavigate} from './grid.mjs';
+import {calculateColumnWidths, nextCellPosition, prepareCsvRows, shouldNavigate} from './grid.mjs';
 
 export default function Csv() {
     const [data, setData] = useState<string[][]>([]);
@@ -19,15 +19,15 @@ export default function Csv() {
             complete: (result) => {
                 if (requestId !== parseRequestId.current) return;
                 input.value = '';
-                const hasCells = result.data.some((row) => Array.isArray(row) && row.length > 0);
-                if (!hasCells) {
+                const prepared = prepareCsvRows(result);
+                if (!prepared.ok) {
                     setData([]);
                     setColWidths([]);
-                    setErrorMessage('The selected CSV file is empty. Choose a non-empty UTF-8 CSV file.');
+                    setErrorMessage(prepared.error);
                     return;
                 }
-                setData(result.data);
-                setColWidths(calculateColumnWidths(result.data));
+                setData(prepared.rows);
+                setColWidths(calculateColumnWidths(prepared.rows));
             },
             error: () => {
                 if (requestId !== parseRequestId.current) return;
