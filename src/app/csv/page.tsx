@@ -1,7 +1,7 @@
 'use client'
 import React, {useRef, useState} from 'react';
 import Papa from 'papaparse';
-import {calculateColumnWidths, nextCellPosition, shouldNavigate} from './grid.mjs';
+import {calculateColumnWidths, nextCellPosition, prepareCsvRows, shouldNavigate} from './grid.mjs';
 
 export default function Csv() {
     const [data, setData] = useState<string[][]>([]);
@@ -15,28 +15,29 @@ export default function Csv() {
         if (!file) return;
         const requestId = ++parseRequestId.current;
         setErrorMessage('');
-        Papa.parse<string[]>(file, {
-            complete: (result) => {
+        file.text().then(
+            (rawText) => {
                 if (requestId !== parseRequestId.current) return;
                 input.value = '';
-                const hasCells = result.data.some((row) => Array.isArray(row) && row.length > 0);
-                if (!hasCells) {
+                const result = Papa.parse<string[]>(rawText);
+                const prepared = prepareCsvRows(result, { rawText });
+                if (!prepared.ok) {
                     setData([]);
                     setColWidths([]);
-                    setErrorMessage('The selected CSV file is empty. Choose a non-empty UTF-8 CSV file.');
+                    setErrorMessage(prepared.error);
                     return;
                 }
-                setData(result.data);
-                setColWidths(calculateColumnWidths(result.data));
+                setData(prepared.rows);
+                setColWidths(calculateColumnWidths(prepared.rows));
             },
-            error: () => {
+            () => {
                 if (requestId !== parseRequestId.current) return;
                 input.value = '';
                 setData([]);
                 setColWidths([]);
                 setErrorMessage('Could not read that CSV file. Choose a valid UTF-8 CSV file.');
             },
-        });
+        );
     };
 
     const handleCellChange = (rowIndex: number, cellIndex: number, e: React.ChangeEvent<HTMLInputElement>) => {
