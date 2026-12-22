@@ -156,8 +156,19 @@ test('decodeUtf8Csv accepts valid UTF-8 (including BOM and Japanese) and rejects
         0x82, 0xa8, 0x92, 0x83, 0x2c, 0x31, 0x30, 0x30,
     ]);
     const utf16LeBom = new Uint8Array([0xff, 0xfe, 0x61, 0x00, 0x2c, 0x00, 0x62, 0x00]);
+    const utf16BeBom = new Uint8Array([0xfe, 0xff, 0x00, 0x61, 0x00, 0x2c, 0x00, 0x62]);
+    const utf16LeNoBom = new Uint8Array([0x61, 0x00, 0x2c, 0x00, 0x62, 0x00]);
+    const utf16BeNoBom = new Uint8Array([0x00, 0x61, 0x00, 0x2c, 0x00, 0x62]);
     const truncatedUtf8 = new Uint8Array([0xe3, 0x81]);
-    for (const bad of [shiftJisBytes, shiftJisBytes.buffer, utf16LeBom, truncatedUtf8]) {
+    for (const bad of [
+        shiftJisBytes,
+        shiftJisBytes.buffer,
+        utf16LeBom,
+        utf16BeBom,
+        utf16LeNoBom,
+        utf16BeNoBom,
+        truncatedUtf8,
+    ]) {
         const res = decodeUtf8Csv(bad);
         assert.equal(res.ok, false);
         assert.match(res.error, /UTF-8/);

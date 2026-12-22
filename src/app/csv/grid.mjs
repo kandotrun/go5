@@ -137,6 +137,12 @@ export function prepareCsvRows(result, options = {}) {
 export function decodeUtf8Csv(bytes) {
     try {
         const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        if (text.includes('\0')) {
+            return {
+                ok: false,
+                error: 'Could not decode that file as UTF-8. Save it as a UTF-8 CSV file and try again.',
+            };
+        }
         return { ok: true, text };
     } catch {
         return {
