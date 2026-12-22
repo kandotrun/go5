@@ -1,7 +1,7 @@
 'use client'
 import React, {useRef, useState} from 'react';
 import Papa from 'papaparse';
-import {calculateColumnWidths, nextCellPosition, prepareCsvRows, shouldNavigate} from './grid.mjs';
+import {calculateColumnWidths, decodeUtf8Csv, nextCellPosition, prepareCsvRows, shouldNavigate} from './grid.mjs';
 
 export default function Csv() {
     const [data, setData] = useState<string[][]>([]);
@@ -15,10 +15,18 @@ export default function Csv() {
         if (!file) return;
         const requestId = ++parseRequestId.current;
         setErrorMessage('');
-        file.text().then(
-            (rawText) => {
+        file.arrayBuffer().then(
+            (buffer) => {
                 if (requestId !== parseRequestId.current) return;
                 input.value = '';
+                const decoded = decodeUtf8Csv(buffer);
+                if (!decoded.ok) {
+                    setData([]);
+                    setColWidths([]);
+                    setErrorMessage(decoded.error);
+                    return;
+                }
+                const rawText = decoded.text;
                 const result = Papa.parse<string[]>(rawText);
                 const prepared = prepareCsvRows(result, { rawText });
                 if (!prepared.ok) {

@@ -125,3 +125,23 @@ export function prepareCsvRows(result, options = {}) {
 
     return { ok: true, rows };
 }
+
+/**
+ * Strictly decode UTF-8 CSV bytes (stripping a single leading UTF-8 BOM) so
+ * non-UTF-8 files (e.g. Shift_JIS or UTF-16) fail cleanly instead of loading
+ * U+FFFD replacement characters into the editable grid.
+ *
+ * @param {ArrayBuffer | ArrayBufferView} bytes
+ * @returns {{ ok: true, text: string } | { ok: false, error: string }}
+ */
+export function decodeUtf8Csv(bytes) {
+    try {
+        const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        return { ok: true, text };
+    } catch {
+        return {
+            ok: false,
+            error: 'Could not decode that file as UTF-8. Save it as a UTF-8 CSV file and try again.',
+        };
+    }
+}
