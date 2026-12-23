@@ -6,7 +6,7 @@ import Papa from 'papaparse';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
-import { calculateColumnWidths, nextCellPosition, prepareCsvRows, shouldNavigate } from '../src/app/csv/grid.mjs';
+import { calculateColumnWidths, decodeUtf8Csv, nextCellPosition, prepareCsvRows, shouldNavigate } from '../src/app/csv/grid.mjs';
 
 test('calculateColumnWidths handles ragged rows and minimum cell width', () => {
     assert.deepEqual(calculateColumnWidths([['a', 'hello'], ['123456', '', 'x']]), [60, 50, 20]);
@@ -139,4 +139,43 @@ test('prepareCsvRows rejects empty, newline-only, and malformed quoted CSV files
     const badQuotes = prepareCsvRows(Papa.parse(badQuotesCsv), { rawText: badQuotesCsv });
     assert.equal(badQuotes.ok, false);
     assert.match(badQuotes.error, /malformed quotes on row 2/i);
+});
+
+test('decodeUtf8Csv accepts valid UTF-8 (including BOM and Japanese) and rejects non-UTF-8 encodings', () => {
+    const utf8Bytes = new TextEncoder().encode('名前,金額\nお茶,100\n');
+    assert.deepEqual(decodeUtf8Csv(utf8Bytes), { ok: true, text: '名前,金額\nお茶,100\n' });
+
+    const utf8Bom = new Uint8Array([0xef, 0xbb, 0xbf, ...utf8Bytes]);
+    assert.deepEqual(decodeUtf8Csv(utf8Bom), { ok: true, text: '名前,金額\nお茶,100\n' });
+
+    const slicedBuffer = new Uint8Array([0xff, ...new TextEncoder().encode('a,b'), 0xff]).subarray(1, 4);
+    assert.deepEqual(decodeUtf8Csv(slicedBuffer), { ok: true, text: 'a,b' });
+
+    const shiftJisBytes = new Uint8Array([
+        0x96, 0xbc, 0x91, 0x4f, 0x2c, 0x8b, 0xe0, 0x8a, 0x7a, 0x0a,
+        0x82, 0xa8, 0x92, 0x83, 0x2c, 0x31, 0x30, 0x30,
+    ]);
+    const utf16LeBom = new Uint8Array([0xff, 0xfe, 0x61, 0x00, 0x2c, 0x00, 0x62, 0x00]);
+    const utf16BeBom = new Uint8Array([0xfe, 0xff, 0x00, 0x61, 0x00, 0x2c, 0x00, 0x62]);
+    const utf16LeNoBom = new Uint8Array([0x61, 0x00, 0x2c, 0x00, 0x62, 0x00]);
+    const utf16BeNoBom = new Uint8Array([0x00, 0x61, 0x00, 0x2c, 0x00, 0x62]);
+    const truncatedUtf8 = new Uint8Array([0xe3, 0x81]);
+    for (const bad of [
+        shiftJisBytes,
+        shiftJisBytes.buffer,
+        utf16LeBom,
+        utf16BeBom,
+        utf16LeNoBom,
+        utf16BeNoBom,
+        truncatedUtf8,
+    ]) {
+        const res = decodeUtf8Csv(bad);
+        assert.equal(res.ok, false);
+        assert.match(res.error, /UTF-8/);
+    }
+
+    const pageSource = readFileSync(new URL('../src/app/csv/page.tsx', import.meta.url), 'utf8');
+    assert.match(pageSource, /file\.arrayBuffer\(\)/);
+    assert.match(pageSource, /decodeUtf8Csv\(/);
+    assert.doesNotMatch(pageSource, /file\.text\(\)/);
 });
